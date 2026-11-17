@@ -1,0 +1,3 @@
+[submodule "imp-soc"]
+	path = imp-soc
+	url = https://github.com/peter-noerlund/imp-soc.git
