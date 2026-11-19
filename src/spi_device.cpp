@@ -14,7 +14,7 @@
 #pragma GCC diagnostic pop
 #endif // __GNUC__
 
-
+#include <format>
 #include <fstream>
 #include <stdexcept>
 
@@ -46,7 +46,103 @@ void SpiDevice::load(const std::filesystem::path& filename)
 
 void SpiDevice::eval()
 {
-    // TODO
+    if (m_ssPin)
+    {
+        m_command = 0;
+        m_address = 0;
+        m_byte = 0;
+        m_cycle = 0;
+        m_lastSck = 0;
+        return;
+    }
+
+    if (!m_lastSck && m_top.spi_sck)
+    {
+        // Positive clock edge
+
+        if (m_cycle < 8)
+        {
+            // Command states
+            if (m_top.spi_sio_oe != 0x1)
+            {
+                throw std::runtime_error(std::format("invalid output enable (oe=0x{:x}, cycle={})", m_top.spi_sio_oe, m_cycle));
+            }
+            m_command |= (m_top.spi_sio_out & 0x01) << (7 - m_cycle);
+
+            if (m_cycle == 7)
+            {
+                if (m_command != s_writeCommand && m_command != s_readCommand)
+                {
+                    throw std::runtime_error(std::format("Invalid SPI command: 0x{:02X}", m_command));
+                }
+            }
+        }
+        else if (m_cycle >= 8 && m_cycle < 14)
+        {
+            // Address states
+            if (m_top.spi_sio_oe != 0xF)
+            {
+                throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
+            }
+            m_address |= static_cast<std::uint32_t>(m_top.spi_sio_out) << (24 - (m_cycle - 8) * 4);
+
+            if (m_cycle == 13)
+            {
+                if (m_address > m_memory.size())
+                {
+                    throw std::runtime_error(std::format("Address out of range: 0x{:06X}", m_address));
+                }
+            }
+        }
+        else if (m_command == s_writeCommand)
+        {
+            // Payload states
+            if (m_command == s_writeCommand)
+            {
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                    throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
+                }
+
+                if (m_cycle % 2 == 0)
+                {
+                    m_byte = m_top.spi_sio_out << 4;
+                }
+                else
+                {
+                    m_byte |= m_top.spi_sio_out;
+
+                    m_memory[m_address % m_memory.size()] = m_byte;
+                    m_address++;
+                }
+            }
+        }
+    
+        m_cycle++;
+    }
+    else if (m_lastSck && !m_top.spi_sck)
+    {
+        if (m_command == s_readCommand && m_cycle > 19)
+        {
+            if (m_top.spi_sio_oe != 0)
+            {
+                throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
+            }
+
+            auto byte = m_memory[m_address % m_memory.size()];
+            if (m_cycle % 2 == 1)
+            {
+                m_top.spi_sio_in = (byte >> 4) & 0xF;
+            }
+            else
+            {
+                m_top.spi_sio_in = byte & 0xF;
+                m_address++;
+            }
+        }
+    }
+
+    m_lastSck = m_top.spi_sck;
 }
 
 } // namespace imp_verilog_sim
