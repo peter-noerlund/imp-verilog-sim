@@ -56,18 +56,12 @@ void VgaDevice::eval()
         {
             m_hPos = m_hConfig.pixels + m_hConfig.frontPorch;
             m_vPos = (m_vPos + 1) % m_vSize;
-
-            if (m_vPos == 0)
-            {
-                m_interface.setPixels(m_pixels);
-            }
         }
 
         if (m_lastVSync == m_vSyncOff && m_top.vga_vsync == m_vSyncOn)
         {
-            std::println("VSYNC");
-
             m_vPos = m_vConfig.pixels + m_vConfig.frontPorch;
+            m_interface.setPixels(m_pixels);
         }
 
         if (m_hPos < m_hConfig.pixels && m_vPos < m_vConfig.pixels)
