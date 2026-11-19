@@ -15,7 +15,7 @@
 #include "Vtop.h"
 
 #include <verilated.h>
-#include <verilated_vcd_c.h>
+#include <verilated_fst_c.h>
 
 #ifdef __GNUC__
 #pragma GCC diagnostic pop
@@ -54,16 +54,16 @@ void Simulator::run()
             interface
     );
 
-    std::unique_ptr<VerilatedVcdC> vcd;
+    std::unique_ptr<VerilatedFstC> fst;
     std::unique_ptr<VerilatedContext> context;
     if (!m_traceFile.empty())
     {
         Verilated::traceEverOn(true);
 
-        vcd = std::make_unique<VerilatedVcdC>();
-        top.trace(vcd.get(), 99);
+        fst = std::make_unique<VerilatedFstC>();
+        top.trace(fst.get(), 99);
 
-        vcd->open(m_traceFile.c_str());
+        fst->open(m_traceFile.c_str());
 
         context = std::make_unique<VerilatedContext>();
         context->timeunit(9);       // ns
@@ -74,7 +74,7 @@ void Simulator::run()
 
     while (true)
     {
-        if (vcd)
+        if (context)
         {
             context->timeInc(7692);
         }
@@ -91,9 +91,9 @@ void Simulator::run()
             top.rst_n = 1;
         }
 
-        if (vcd)
+        if (fst)
         {
-            vcd->dump(context->time());
+            fst->dump(context->time());
         }
     }
 }
