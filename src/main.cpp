@@ -70,6 +70,10 @@ int main(int argc, char** argv)
                     throw std::invalid_argument(std::format("Invalid argumnet: {}", arg));
                 }
             }
+            else
+            {
+                binaryFile = arg;
+            }
         }
 
         if (help)
