@@ -54,8 +54,6 @@ void VgaDevice::eval()
 
         if (m_lastHSync == m_hSyncOff && m_top.vga_hsync == m_hSyncOn)
         {
-            std::println("HSYNC");
-
             m_hPos = m_hConfig.pixels + m_hConfig.frontPorch;
             m_vPos = (m_vPos + 1) % m_vSize;
 

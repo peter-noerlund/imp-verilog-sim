@@ -87,7 +87,7 @@ int main(int argc, char** argv)
             throw std::invalid_argument("Missing argument");
         }
 
-        imp_verilog_sim::Simulator simulator(binaryFile);
+        imp_verilog_sim::Simulator simulator(binaryFile, traceFile);
         simulator.run();
         return EXIT_SUCCESS;
     }
