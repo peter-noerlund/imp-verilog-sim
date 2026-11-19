@@ -8,6 +8,7 @@ find_package(verilator REQUIRED)
 find_package(X11 REQUIRED)
 
 add_executable(imp-verilog-sim
+    src/interface.cpp
     src/main.cpp
     src/simulator.cpp
     src/spi_device.cpp

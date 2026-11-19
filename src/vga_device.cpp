@@ -1,5 +1,7 @@
 #include "vga_device.h"
 
+#include "interface.h"
+
 #ifdef __GNUC__
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wsign-compare"
@@ -19,10 +21,11 @@
 namespace imp_verilog_sim
 {
 
-VgaDevice::VgaDevice(const Vtop& top, const Config& hConfig, const Config& vConfig)
+VgaDevice::VgaDevice(const Vtop& top, const Config& hConfig, const Config& vConfig, Interface& interface)
     : m_top(top)
     , m_hConfig(hConfig)
     , m_vConfig(vConfig)
+    , m_interface(interface)
     , m_hSyncOn(hConfig.polarity == Polarity::Negative ? 0 : 1)
     , m_hSyncOff(hConfig.polarity == Polarity::Negative ? 1 : 0)
     , m_vSyncOn(vConfig.polarity == Polarity::Negative ? 0 : 1)
@@ -51,12 +54,21 @@ void VgaDevice::eval()
 
         if (m_lastHSync == m_hSyncOff && m_top.vga_hsync == m_hSyncOn)
         {
+            std::println("HSYNC");
+
             m_hPos = m_hConfig.pixels + m_hConfig.frontPorch;
             m_vPos = (m_vPos + 1) % m_vSize;
+
+            if (m_vPos == 0)
+            {
+                m_interface.setPixels(m_pixels);
+            }
         }
 
         if (m_lastVSync == m_vSyncOff && m_top.vga_vsync == m_vSyncOn)
         {
+            std::println("VSYNC");
+
             m_vPos = m_vConfig.pixels + m_vConfig.frontPorch;
         }
 

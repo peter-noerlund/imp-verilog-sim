@@ -9,6 +9,8 @@ struct Vtop;
 namespace imp_verilog_sim
 {
 
+class Interface;
+
 class VgaDevice
 {
 public:
@@ -27,7 +29,7 @@ public:
         unsigned int backPorch;
     };
 
-    VgaDevice(const Vtop& top, const Config& hConfig, const Config& vConfig);
+    VgaDevice(const Vtop& top, const Config& hConfig, const Config& vConfig, Interface& interface);
 
     void eval();
 
@@ -35,6 +37,7 @@ private:
     const Vtop& m_top;
     Config m_hConfig;
     Config m_vConfig;
+    Interface& m_interface;
     unsigned char m_hSyncOn;
     unsigned char m_hSyncOff;
     unsigned char m_vSyncOn;

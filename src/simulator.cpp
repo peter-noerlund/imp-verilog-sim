@@ -1,5 +1,6 @@
 #include "simulator.h"
 
+#include "interface.h"
 #include "spi_device.h"
 #include "vga_device.h"
 
@@ -36,10 +37,13 @@ void Simulator::run()
 
     SpiDevice psram(top, top.spi_psram_ss_n, 8 * 1024 * 1024, true);
 
+    Interface interface;
+
     VgaDevice vga(
             top,
             VgaDevice::Config{1024, VgaDevice::Polarity::Negative, 24, 136, 160},
-            VgaDevice::Config{ 768, VgaDevice::Polarity::Negative, 3, 6, 29}
+            VgaDevice::Config{ 768, VgaDevice::Polarity::Negative, 3, 6, 29},
+            interface
     );
 
     top.rst_n = 0;
