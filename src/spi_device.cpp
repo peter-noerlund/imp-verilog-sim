@@ -84,7 +84,7 @@ void SpiDevice::eval()
             {
                 throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
             }
-            m_address |= static_cast<std::uint32_t>(m_top.spi_sio_out) << (24 - (m_cycle - 8) * 4);
+            m_address |= static_cast<std::uint32_t>(m_top.spi_sio_out) << (20 - (m_cycle - 8) * 4);
 
             if (m_cycle == 13)
             {
@@ -96,7 +96,6 @@ void SpiDevice::eval()
         }
         else if (m_command == s_writeCommand)
         {
-            // Payload states
             if (m_command == s_writeCommand)
             {
                 if (m_top.spi_sio_oe != 0xF)
@@ -130,7 +129,7 @@ void SpiDevice::eval()
             }
 
             auto byte = m_memory[m_address % m_memory.size()];
-            if (m_cycle % 2 == 1)
+            if (m_cycle % 2 == 0)
             {
                 m_top.spi_sio_in = (byte >> 4) & 0xF;
             }
