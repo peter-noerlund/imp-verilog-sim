@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
-#include <print>
 #include <system_error>
 
 namespace imp_verilog_sim
@@ -143,54 +142,53 @@ void Interface::interfaceThread()
             throw std::system_error(errno, std::system_category());
         }
 
-        for (int i = 0; i != cnt; ++i)
+        if ((fds[0].revents & POLLIN) == POLLIN)
         {
-            if (fds[i].fd == fd && (fds[i].revents & POLLIN) == POLLIN)
+            while (XPending(display) > 0)
             {
-                while (XPending(display) > 0)
+                XEvent event;
+                XNextEvent(display, &event);
+
+                if (event.type == Expose && event.xexpose.count == 0)
                 {
-                    XEvent event;
-                    XNextEvent(display, &event);
-
-                    if (event.type == Expose && event.xexpose.count == 0)
-                    {
-                        XPutImage(display, window, gc, image, 0, 0, 0, 0, 1024, 768);
-                        XFlush(display);
-                    }
-                }
-            }
-            else if (fds[i].fd == m_readFd && (fds[i].revents & POLLIN) == POLLIN)
-            {
-                std::unique_lock lock(m_mutex);
-
-                if (m_stopping)
-                {
-                    terminate = true;
-                    break;
-                }
-                else if (m_repaint)
-                {
-                    std::println("Paint event");
-
-                    auto src = m_pixels.begin();
-                    auto dst = bitmap.begin();
-
-                    while (src != m_pixels.end() && dst != bitmap.end())
-                    {
-                        std::uint8_t color222 = *src++;
-                        std::uint32_t color8888 = 
-                            (static_cast<std::uint32_t>(color222 & 0x30) << (2 + 16)) |
-                            (static_cast<std::uint32_t>(color222 & 0x0C) << (4 + 8)) |
-                            (static_cast<std::uint32_t>(color222 & 0x03) << 6);
-                        *dst++ = color8888;
-                    }
-                    m_repaint = false;
-
-                    lock.unlock();
-
                     XPutImage(display, window, gc, image, 0, 0, 0, 0, 1024, 768);
                     XFlush(display);
                 }
+            }
+        }
+
+        if ((fds[1].revents & POLLIN) == POLLIN)
+        {
+            char notify;
+            read(m_readFd, &notify, sizeof(notify));
+
+            std::unique_lock lock(m_mutex);
+
+            if (m_stopping)
+            {
+                terminate = true;
+                break;
+            }
+            else if (m_repaint)
+            {
+                auto src = m_pixels.begin();
+                auto dst = bitmap.begin();
+
+                while (src != m_pixels.end() && dst != bitmap.end())
+                {
+                    std::uint8_t color222 = *src++;
+                    std::uint32_t color8888 = 
+                        (static_cast<std::uint32_t>(color222 & 0x30) << (2 + 16)) |
+                        (static_cast<std::uint32_t>(color222 & 0x0C) << (4 + 8)) |
+                        (static_cast<std::uint32_t>(color222 & 0x03) << 6);
+                    *dst++ = color8888;
+                }
+                m_repaint = false;
+
+                lock.unlock();
+
+                XPutImage(display, window, gc, image, 0, 0, 0, 0, 1024, 768);
+                XFlush(display);
             }
         }
     }
