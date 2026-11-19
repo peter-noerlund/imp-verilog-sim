@@ -24,7 +24,7 @@ target_link_libraries(imp-verilog-sim PRIVATE X11::X11)
 verilate(imp-verilog-sim
     TOP_MODULE top
     TRACE
-    OPT_GLOBAL "-O3 -march=native -flto -Wno-sign-compare -Wno-pedantic -Wno-unused-parameter -Wno-unused-variable"
+    OPT_GLOBAL "-O3 -march=native -Wno-sign-compare -Wno-pedantic -Wno-unused-parameter -Wno-unused-variable"
     VERILATOR_ARGS -O3 -Wall -Wno-fatal -I${CMAKE_CURRENT_SOURCE_DIR}/../src --no-assert --x-assign fast --x-initial fast --trace-fst
     PREFIX Vtop
     SOURCES
