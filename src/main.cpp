@@ -11,6 +11,8 @@ int main(int argc, char** argv)
     std::string_view traceFile;
     std::string_view binaryFile;
     bool help = false;
+    bool traceFlash = false;
+    bool traceRam = false;
 
     struct Argument
     {
@@ -19,6 +21,8 @@ int main(int argc, char** argv)
     };
     const auto arguments = std::to_array<Argument>({
         {"--trace", &traceFile},
+        {"--trace-flash", &traceFlash},
+        {"--trace-ram", &traceRam},
         {"-h", &help},
         {"--help", &help}
     });
@@ -78,7 +82,7 @@ int main(int argc, char** argv)
 
         if (help)
         {
-            std::println("Usage: imp-verilog-sim [--trace=FILE] BINARY");
+            std::println("Usage: imp-verilog-sim [--trace=FILE] [--trace-flash] [--trace-ram] BINARY");
             return EXIT_SUCCESS;
         }
 
@@ -87,7 +91,7 @@ int main(int argc, char** argv)
             throw std::invalid_argument("Missing argument");
         }
 
-        imp_verilog_sim::Simulator simulator(binaryFile, traceFile);
+        imp_verilog_sim::Simulator simulator(binaryFile, traceFile, traceFlash, traceRam);
         simulator.run();
         return EXIT_SUCCESS;
     }

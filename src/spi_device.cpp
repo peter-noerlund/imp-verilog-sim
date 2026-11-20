@@ -16,16 +16,19 @@
 
 #include <format>
 #include <fstream>
+#include <print>
 #include <stdexcept>
 
 namespace imp_verilog_sim
 {
 
-SpiDevice::SpiDevice(Vtop& top, unsigned char& ssPin, std::size_t size, bool writable)
+SpiDevice::SpiDevice(std::string_view name, Vtop& top, unsigned char& ssPin, std::size_t size, bool writable, bool verbose)
     : m_top(top)
     , m_ssPin(ssPin)
     , m_writable(writable)
+    , m_verbose(verbose)
     , m_memory(size)
+    , m_name(name)
 {
 }
 
@@ -48,6 +51,11 @@ void SpiDevice::eval()
 {
     if (m_ssPin)
     {
+        if (m_printing)
+        {
+            std::print("\n");
+            m_printing = false;
+        }
         m_command = 0;
         m_address = 0;
         m_byte = 0;
@@ -71,6 +79,10 @@ void SpiDevice::eval()
 
             if (m_cycle == 7)
             {
+                if (!m_writable && m_command == s_writeCommand)
+                {
+                    throw std::runtime_error(std::format("Invalid SPI command: 0x{:02X}", m_command));
+                }
                 if (m_command != s_writeCommand && m_command != s_readCommand)
                 {
                     throw std::runtime_error(std::format("Invalid SPI command: 0x{:02X}", m_command));
@@ -88,9 +100,17 @@ void SpiDevice::eval()
 
             if (m_cycle == 13)
             {
+                /*
                 if (m_address > m_memory.size())
                 {
                     throw std::runtime_error(std::format("Address out of range: 0x{:06X}", m_address));
+                }
+                */
+
+                if (m_verbose)
+                {
+                    std::print("{}: {} {:06x}", m_name, m_command == s_writeCommand ? 'W' : 'R', m_address);
+                    m_printing = true;
                 }
             }
         }
@@ -110,6 +130,11 @@ void SpiDevice::eval()
                 else
                 {
                     m_byte |= m_top.spi_sio_out;
+
+                    if (m_verbose)
+                    {
+                        std::print(" {:02X}", m_byte);
+                    }
 
                     m_memory[m_address % m_memory.size()] = m_byte;
                     m_address++;
@@ -135,6 +160,11 @@ void SpiDevice::eval()
             }
             else
             {
+                if (m_verbose)
+                {
+                    std::print(" {:02X}", byte);
+                }
+
                 m_top.spi_sio_in = byte & 0xF;
                 m_address++;
             }

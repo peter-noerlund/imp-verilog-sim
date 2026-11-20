@@ -27,9 +27,11 @@
 namespace imp_verilog_sim
 {
 
-Simulator::Simulator(const std::filesystem::path& filename, const std::filesystem::path& traceFile)
+Simulator::Simulator(const std::filesystem::path& filename, const std::filesystem::path& traceFile, bool traceFlash, bool traceRam)
     : m_filename(filename)
     , m_traceFile(traceFile)
+    , m_traceFlash(traceFlash)
+    , m_traceRam(traceRam)
 {
 }
 
@@ -40,10 +42,10 @@ void Simulator::run()
     Vtop top;
     top.rst_n = 0;
 
-    SpiDevice flash(top, top.spi_flash_ss_n, 16 * 1024 * 1024, false);
+    SpiDevice flash("FLASH", top, top.spi_flash_ss_n, 16 * 1024 * 1024, false, m_traceFlash);
     flash.load(m_filename);
 
-    SpiDevice psram(top, top.spi_psram_ss_n, 8 * 1024 * 1024, true);
+    SpiDevice psram("PSRAM", top, top.spi_psram_ss_n, 8 * 1024 * 1024, true, m_traceRam);
 
     Interface interface;
 
