@@ -43,6 +43,7 @@ verilate(imp-verilog-sim
         imp-soc/src/serv/rtl/serv_compdec.v
         imp-soc/src/serv/rtl/serv_ctrl.v
         imp-soc/src/serv/rtl/serv_csr.v
+        imp-soc/src/serv/rtl/serv_debug.v
         imp-soc/src/serv/rtl/serv_decode.v
         imp-soc/src/serv/rtl/serv_immdec.v
         imp-soc/src/serv/rtl/serv_mem_if.v

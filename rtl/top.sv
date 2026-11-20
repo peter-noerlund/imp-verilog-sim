@@ -23,16 +23,7 @@ module top
         output wire audio_out
     );
 
-    soc #(
-        .ENABLE_TIMER_DEVICE(1),
-        .ENABLE_INPUT_DEVICE(1),
-        .ENABLE_AUDIO_DEVICE(1),
-        .ENABLE_VGA_DEVICE(1),
-        .ENABLE_RAW_INPUT(1),
-        .GAMEPAD_COUNT(2),
-        .ENABLE_4BIT(1),
-        .ENABLE_COMPRESSED(0)
-    ) soc(
+    soc #(.DEBUG(1)) soc(
         .clk(clk),
         .rst(!rst_n),
 
