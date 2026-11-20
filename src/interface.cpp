@@ -40,6 +40,8 @@ Interface::~Interface()
         lock.unlock();
 
         notify();
+
+        m_thread.join();
     }
 
     if (m_writeFd != -1)
