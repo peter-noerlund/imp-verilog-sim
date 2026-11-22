@@ -32,7 +32,6 @@ verilate(imp-verilog-sim
         imp-soc/src/tt_um_pchri03_imp_soc.v
         imp-soc/src/audio_device.sv
         imp-soc/src/cpu.sv
-        imp-soc/src/dummy_device.sv
         imp-soc/src/input_device.sv
         imp-soc/src/memory_device.sv
         imp-soc/src/register_file.sv
