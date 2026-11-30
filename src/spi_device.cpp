@@ -22,10 +22,10 @@
 namespace imp_verilog_sim
 {
 
-SpiDevice::SpiDevice(std::string_view name, Vtop& top, unsigned char& ssPin, std::size_t size, bool writable, bool verbose)
+SpiDevice::SpiDevice(std::string_view name, Vtop& top, unsigned char& ssPin, std::size_t size, Type type, bool verbose)
     : m_top(top)
     , m_ssPin(ssPin)
-    , m_writable(writable)
+    , m_type(type)
     , m_verbose(verbose)
     , m_memory(size)
     , m_name(name)
@@ -56,6 +56,7 @@ void SpiDevice::eval()
             std::print("\n");
             m_printing = false;
         }
+        m_state = State::Init;
         m_command = 0;
         m_address = 0;
         m_byte = 0;
@@ -64,113 +65,301 @@ void SpiDevice::eval()
         return;
     }
 
-    if (!m_lastSck && m_top.spi_sck)
+    bool posEdge = !m_lastSck && m_top.spi_sck;
+    bool negEdge = m_lastSck && !m_top.spi_sck;
+
+    switch (m_state)
     {
-        // Positive clock edge
-
-        if (m_cycle < 8)
-        {
-            // Command states
-            if (m_top.spi_sio_oe != 0x1)
-            {
-                throw std::runtime_error(std::format("invalid output enable (oe=0x{:x}, cycle={})", m_top.spi_sio_oe, m_cycle));
-            }
-            m_command |= (m_top.spi_sio_out & 0x01) << (7 - m_cycle);
-
-            if (m_cycle == 7)
-            {
-                if (!m_writable && m_command == s_writeCommand)
-                {
-                    throw std::runtime_error(std::format("Invalid SPI command: 0x{:02X}", m_command));
-                }
-                if (m_command != s_writeCommand && m_command != s_readCommand)
-                {
-                    throw std::runtime_error(std::format("Invalid SPI command: 0x{:02X}", m_command));
-                }
-            }
-        }
-        else if (m_cycle >= 8 && m_cycle < 14)
-        {
-            // Address states
-            if (m_top.spi_sio_oe != 0xF)
-            {
-                throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
-            }
-            m_address |= static_cast<std::uint32_t>(m_top.spi_sio_out) << (20 - (m_cycle - 8) * 4);
-
-            if (m_cycle == 13)
-            {
-                /*
-                if (m_address > m_memory.size())
-                {
-                    throw std::runtime_error(std::format("Address out of range: 0x{:06X}", m_address));
-                }
-                */
-
-                if (m_verbose)
-                {
-                    std::print("{}: {} {:06x}", m_name, m_command == s_writeCommand ? 'W' : 'R', m_address);
-                    m_printing = true;
-                }
-            }
-        }
-        else if (m_command == s_writeCommand)
-        {
-            if (m_command == s_writeCommand)
+        case State::Init:
+            if (posEdge)
             {
                 if (m_top.spi_sio_oe != 0xF)
                 {
-                    throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
+                    std::println(stderr, "{}: Invalid SPI pin direction", m_name);
+                    m_state = State::Fail;
                 }
-
-                if (m_cycle % 2 == 0)
+                else if (m_type == Type::PSRAM)
                 {
-                    m_byte = m_top.spi_sio_out << 4;
+                    m_command = (m_top.spi_sio_out & 0xF) << 4;
+                    m_state = State::Command1;
                 }
                 else
                 {
-                    m_byte |= m_top.spi_sio_out;
-
-                    if (m_verbose)
-                    {
-                        std::print(" {:02X}", m_byte);
-                    }
-
-                    m_memory[m_address % m_memory.size()] = m_byte;
-                    m_address++;
+                    m_command = s_readCommand;
+                    m_address = (m_top.spi_sio_out & 0xF) << 20;
+                    m_state = State::Address1;
                 }
             }
-        }
-    
-        m_cycle++;
-    }
-    else if (m_lastSck && !m_top.spi_sck)
-    {
-        if (m_command == s_readCommand && m_cycle > 19)
-        {
-            if (m_top.spi_sio_oe != 0)
-            {
-                throw std::runtime_error(std::format("Invalid output enable (oe=0x{:X}, cycle={})", m_top.spi_sio_oe, m_cycle));
-            }
+            break;
 
-            auto byte = m_memory[m_address % m_memory.size()];
-            if (m_cycle % 2 == 0)
+        case State::Command1:
+            if (posEdge)
             {
-                m_top.spi_sio_in = (byte >> 4) & 0xF;
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                    std::println(stderr, "{}: Invalid SPI pin direction", m_name);
+                    m_state = State::Fail;
+                }
+                else
+                {
+                    m_command |= m_top.spi_sio_out & 0xF;
+                    if (m_command != s_readCommand && m_command != s_writeCommand)
+                    {
+                        std::println(stderr, "{}: Invalid SPI command: 0x{:02X}", m_name, m_command);
+                        m_state = State::Fail;
+                    }
+                    else
+                    {
+                        m_state = State::Address0;
+                    }
+                }
             }
-            else
+            break;
+
+        case State::Address0:
+            if (posEdge)
             {
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                    throw std::runtime_error("Invalid SPI direction");
+                }
+                m_address |= (m_top.spi_sio_out & 0xF) << 20;
+                m_state = State::Address1;
+            }
+            break;
+
+        case State::Address1:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                    throw std::runtime_error("Invalid SPI direction");
+                }
+                m_address |= (m_top.spi_sio_out & 0xF) << 16;
+                m_state = State::Address2;
+            }
+            break;
+
+        case State::Address2:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                    throw std::runtime_error("Invalid SPI direction");
+                }
+                m_address |= (m_top.spi_sio_out & 0xF) << 12;
+                m_state = State::Address3;
+
+            }
+            break;
+
+        case State::Address3:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xf)
+                {
+                    throw std::runtime_error("Invalid SPI directionn");
+                }
+                m_address |= (m_top.spi_sio_out & 0xF) << 8;
+                m_state = State::Address4;
+            }
+            break;
+
+        case State::Address4:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xf)
+                {
+                    throw std::runtime_error("Invalid SPI directionn");
+                }
+                m_address |= (m_top.spi_sio_out & 0xF) << 4;
+                m_state = State::Address5;
+            }
+            break;
+
+        case State::Address5:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xf)
+                {
+                    throw std::runtime_error("Invalid SPI directionn");
+                }
+                m_address |= m_top.spi_sio_out & 0xF;
+                if (m_command == s_writeCommand)
+                {
+                    m_state = State::Write0;
+                }
+                else if (m_type == Type::Flash)
+                {
+                    m_state = State::Mode0;
+                }
+                else
+                {
+                    m_state = State::Wait0;
+                }
+            }
+            break;
+
+         case State::Mode0:
+            if (posEdge)
+            {
+                if ((m_top.spi_sio_oe & 0x03) != 0x3)
+                {
+                    throw std::runtime_error("Invalid SPI directionn");
+                }
+                if ((m_top.spi_sio_out & 0x03) != 0x2)
+                {
+                    throw std::runtime_error("Invalid mode bits");
+                }
+                m_state = State::Mode1;
+            }
+            break;
+
+         case State::Mode1:
+            if (posEdge)
+            {
+                m_state = State::Wait0;
+            }
+            break;
+
+         case State::Wait0:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                m_state = State::Wait1;
+            }
+            break;
+
+         case State::Wait1:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                m_state = State::Wait2;
+            }
+            break;
+
+         case State::Wait2:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                m_state = State::Wait3;
+            }
+            break;
+
+         case State::Wait3:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                m_state = State::Read0;
+            }
+            break;
+
+         case State::Read0:
+            if (negEdge)
+            {
+                if (m_top.spi_sio_oe != 0)
+                {
+                    throw std::runtime_error("Invalid SPI direction");
+                }
+
+                if (m_address >= m_memory.size())
+                {
+                   throw std::runtime_error(std::format("Address out of range: 0x{:06X}", m_address));
+                }
+
+                m_top.spi_sio_in = m_memory.at(m_address) >> 4;
+            }
+            if (posEdge)
+            {
+                m_state = State::Read1;
+            }
+            break;
+
+         case State::Read1:
+            if (negEdge)
+            {
+                if (m_top.spi_sio_oe != 0)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                
+                m_top.spi_sio_in = m_memory.at(m_address) & 0x0F;
+
                 if (m_verbose)
                 {
-                    std::print(" {:02X}", byte);
+                    std::println("{} R 0x{:06X} 0x{:02X}", m_name, m_address, m_memory.at(m_address));
                 }
 
-                m_top.spi_sio_in = byte & 0xF;
                 m_address++;
             }
-        }
+            if (posEdge)
+            {
+                m_state = State::Read0;
+            }
+            break;
+
+        case State::Write0:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                if (m_address >= m_memory.size())
+                {
+                   throw std::runtime_error(std::format("Address out of range: 0x{:06X}", m_address));
+                }
+
+                m_byte = m_top.spi_sio_out << 4;
+                m_state = State::Write1;
+            }
+            break;
+
+        case State::Write1:
+            if (posEdge)
+            {
+                if (m_top.spi_sio_oe != 0xF)
+                {
+                   throw std::runtime_error("Invalid SPI direction");
+                }
+                if (m_address >= m_memory.size())
+                {
+                   throw std::runtime_error(std::format("Address out of range: 0x{:06X}", m_address));
+                }
+
+                m_byte |= m_top.spi_sio_out & 0xF;
+
+                m_memory.at(m_address) = m_byte;
+
+                if (m_verbose)
+                {
+                    std::println("{} W 0x{:06X} 0x{:02X}", m_name, m_address, m_byte);
+                }
+
+                m_state = State::Write0;
+                m_address++;
+            }
+            break;
+
+        case State::Fail:
+            break;
+
+
     }
 
+   
     m_lastSck = m_top.spi_sck;
 }
 

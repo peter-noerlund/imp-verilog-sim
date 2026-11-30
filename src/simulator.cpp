@@ -42,10 +42,10 @@ void Simulator::run()
     Vtop top;
     top.rst_n = 0;
 
-    SpiDevice flash("FLASH", top, top.spi_flash_ss_n, 16 * 1024 * 1024, false, m_traceFlash);
+    SpiDevice flash("FLASH", top, top.spi_flash_ss_n, 16 * 1024 * 1024, SpiDevice::Type::Flash, m_traceFlash);
     flash.load(m_filename);
 
-    SpiDevice psram("PSRAM", top, top.spi_psram_ss_n, 8 * 1024 * 1024, true, m_traceRam);
+    SpiDevice psram("PSRAM", top, top.spi_psram_ss_n, 8 * 1024 * 1024, SpiDevice::Type::PSRAM, m_traceRam);
 
     Interface interface;
 

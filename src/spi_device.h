@@ -14,18 +14,48 @@ namespace imp_verilog_sim
 class SpiDevice
 {
 public:
-    SpiDevice(std::string_view name, Vtop& top, unsigned char& ssPin, std::size_t size, bool writable, bool verbose = false);
+    enum class Type
+    {
+        Flash,
+        PSRAM
+    };
+
+    SpiDevice(std::string_view name, Vtop& top, unsigned char& ssPin, std::size_t size, Type type, bool verbose = false);
 
     void load(const std::filesystem::path& filename);
     void eval();
 
 private:
-    static constexpr std::uint8_t s_writeCommand = 0x38;
-    static constexpr std::uint8_t s_readCommand = 0xEB;
+    enum class State
+    {
+        Init,
+        Command1,
+        Address0,
+        Address1,
+        Address2,
+        Address3,
+        Address4,
+        Address5,
+        Mode0,
+        Mode1,
+        Wait0,
+        Wait1,
+        Wait2,
+        Wait3,
+        Read0,
+        Read1,
+        Write0,
+        Write1,
+        Fail
+    };
+
+    static constexpr std::uint8_t s_writeCommand = 0x02;
+    static constexpr std::uint8_t s_readCommand = 0x0B;
 
     Vtop& m_top;
     unsigned char& m_ssPin;
-    bool m_writable;
+    Type m_type;
+    State m_state = State::Init;
     bool m_verbose;
     bool m_printing = false;
     std::uint8_t m_command = 0;

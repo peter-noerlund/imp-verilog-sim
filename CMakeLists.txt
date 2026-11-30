@@ -34,6 +34,7 @@ verilate(imp-verilog-sim
         imp-soc/src/cpu.sv
         imp-soc/src/input_device.sv
         imp-soc/src/memory_device.sv
+        imp-soc/src/mul16.sv
         imp-soc/src/register_file.sv
         imp-soc/src/serv/rtl/serv_aligner.v
         imp-soc/src/serv/rtl/serv_alu.v
